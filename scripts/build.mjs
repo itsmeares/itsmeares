@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fetchSky } from "./weather.mjs";
-import { fetchLastfm } from "./lastfm.mjs";
+import { fetchKoito } from "./koito.mjs";
 import { fetchGithub, fetchProject } from "./github.mjs";
 import { renderBanner } from "./banner.mjs";
 import { renderActivity } from "./activity.mjs";
@@ -14,7 +14,7 @@ mkdirSync(out, { recursive: true });
 
 const [sky, track, gh, project] = await Promise.allSettled([
   fetchSky(),
-  fetchLastfm(user, process.env.LASTFM_API_KEY ?? ""),
+  fetchKoito(),
   fetchGithub(user, process.env.GITHUB_TOKEN ?? ""),
   fetchProject(user, "staaash", process.env.GITHUB_TOKEN ?? ""),
 ]);

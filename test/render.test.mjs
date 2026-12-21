@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { skyKind, timeOfDay } from "../scripts/weather.mjs";
-import { ago, fetchLastfm } from "../scripts/lastfm.mjs";
+import { ago, fetchKoito } from "../scripts/koito.mjs";
 import { fetchGithub, fetchProject, compact } from "../scripts/github.mjs";
 import { fitText, fitTitle } from "../scripts/util.mjs";
 import { renderBanner } from "../scripts/banner.mjs";
@@ -64,33 +64,34 @@ test("time since a play is readable", () => {
   assert.equal(ago(1_000_000 - 86400 * 3, now), "3 days ago");
 });
 
-const lastfmFetch = (track) => async (url) => {
-  if (url.includes("audioscrobbler")) return { json: async () => ({ recenttracks: { track: [track] } }) };
-  return { ok: true, headers: { get: () => "image/jpeg" }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+const koitoFetch = (track) => async (url) => {
+  if (url.includes("/image/")) return { ok: true, headers: { get: () => "image/webp" }, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
+  const body = url.includes("/listens") ? { items: [{ time: "2026-12-21T21:00:00Z", track: { id: 7 } }] }
+    : url.endsWith("/track/7") ? { title: "Teardrop", artists: [{ name: "Massive Attack" }, { name: "Elizabeth Fraser" }], ...track }
+    : { title: "Mezzanine" };
+  return { ok: true, json: async () => body };
 };
 
-test("last.fm: a playing track and a cover", async () => {
-  const t = await fetchLastfm("u", "k", lastfmFetch({
-    name: "Teardrop", artist: { "#text": "Massive Attack" }, album: { "#text": "Mezzanine" },
-    image: [{ "#text": "https://x/small.jpg" }, { "#text": "https://x/big.jpg" }], "@attr": { nowplaying: "true" },
-  }));
-  assert.equal(t.nowPlaying, true);
-  assert.equal(t.artist, "Massive Attack");
-  assert.equal(t.cover.mime, "image/jpeg");
+test("koito: a track is playing until its length has passed", async () => {
+  const f = koitoFetch({ duration: 330, album_id: 3, image: { large: "/image/x/640x640.webp" } });
+  const on = await fetchKoito(f, Date.parse("2026-12-21T21:05:00Z"));
+  assert.deepEqual({ ...on, cover: on.cover.mime }, {
+    name: "Teardrop", artist: "Massive Attack, Elizabeth Fraser", album: "Mezzanine", nowPlaying: true, ago: "", cover: "image/webp",
+  });
+  const off = await fetchKoito(f, Date.parse("2026-12-21T23:00:00Z"));
+  assert.equal(off.nowPlaying, false);
+  assert.equal(off.ago, "2 hours ago");
 });
 
-test("last.fm: a finished track with no real cover", async () => {
-  const t = await fetchLastfm("u", "k", lastfmFetch({
-    name: "Roads", artist: { "#text": "Portishead" }, album: { "#text": "" },
-    image: [{ "#text": "https://x/2a96cbd8b46e442fc41c2b86b821562f.png" }], date: { uts: String(Math.floor(Date.now() / 1000) - 7200) },
-  }));
+test("koito: a track with no album, length or cover", async () => {
+  const t = await fetchKoito(koitoFetch({ duration: 0, album_id: 0, image: null }), Date.parse("2026-12-21T21:02:00Z"));
+  assert.equal(t.album, "");
   assert.equal(t.nowPlaying, false);
-  assert.equal(t.ago, "2 hours ago");
   assert.equal(t.cover, null);
 });
 
-test("last.fm: an API error is thrown", async () => {
-  await assert.rejects(fetchLastfm("u", "bad", async () => ({ json: async () => ({ error: 10, message: "Invalid API key" }) })), /Invalid API key/);
+test("koito: a server error is thrown", async () => {
+  await assert.rejects(fetchKoito(async () => ({ ok: false, status: 502 })), /koito 502/);
 });
 
 test("github: totals and language shares", async () => {

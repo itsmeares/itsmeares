@@ -27,6 +27,6 @@
 
 ## Activity
 
-<a href="https://www.last.fm/user/itsmeares"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/itsmeares/itsmeares/live/activity-dark.svg"><img src="https://raw.githubusercontent.com/itsmeares/itsmeares/live/activity-light.svg" alt="Current track and GitHub numbers" width="860"></picture></a>
+<a href="https://music.itsmeares.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/itsmeares/itsmeares/live/activity-dark.svg"><img src="https://raw.githubusercontent.com/itsmeares/itsmeares/live/activity-light.svg" alt="Current track and GitHub numbers" width="860"></picture></a>
 
 <a href="https://github.com/itsmeares"><picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/itsmeares/itsmeares/live/graph-dark.svg"><img src="https://raw.githubusercontent.com/itsmeares/itsmeares/live/graph-light.svg" alt="Contributions in the last 12 months" width="860"></picture></a>

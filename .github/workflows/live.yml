@@ -39,7 +39,6 @@ jobs:
       - name: Build
         run: node scripts/build.mjs dist
         env:
-          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Publish
