@@ -2,6 +2,7 @@ import { asset, dataUri, rng, svgOpen, PURPLE } from "./util.mjs";
 
 const W = 860;
 const H = 265;
+const PHONE = { w: 340, h: 170 };
 
 const CSS = `
 .n{font-family:N,-apple-system,'Segoe UI',Arial,sans-serif;font-weight:700}
@@ -56,33 +57,38 @@ function sky(kind) {
   return o;
 }
 
-export function renderBanner({ kind = "clear", tod = "day" } = {}) {
+export function renderBanner({ kind = "clear", tod = "day" , phone = false } = {}) {
+  const w = phone ? PHONE.w : W, h = phone ? PHONE.h : H;
   const font = (family, weight, file) =>
     `@font-face{font-family:${family};font-weight:${weight};src:url(${dataUri(asset(file), "font/woff2")}) format('woff2')}`;
   const photo = dataUri(asset("glory-box-strip.jpg"), "image/jpeg");
-  return `${svgOpen(W, H, ' aria-label="Aras, Web developer, London"')}
+  return `${svgOpen(w, h, ' aria-label="Aras, Web developer, London"')}
 <title>Aras</title>
 <style>${font("N", 700, "outfit-700-aras.woff2")}${font("T", 500, "inter-500-banner.woff2")}${CSS}</style>
 <defs>
-<clipPath id="r"><rect width="${W}" height="${H}" rx="12"/></clipPath>
+<clipPath id="r"><rect width="${w}" height="${h}" rx="${phone ? 8 : 12}"/></clipPath>
 <radialGradient id="v" cx=".5" cy=".5" r=".75"><stop offset=".35" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".7"/></radialGradient>
 <filter id="g" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="3" seed="4"><animate attributeName="seed" values="1;6;2;9;4;11;3;8;5;12;7;10" dur="1s" calcMode="discrete" repeatCount="indefinite"/></feTurbulence><feColorMatrix type="matrix" values=".33 .33 .33 0 0 .33 .33 .33 0 0 .33 .33 .33 0 0 0 0 0 1 0"/><feComponentTransfer><feFuncR type="linear" slope="2.4" intercept="-.7"/><feFuncG type="linear" slope="2.4" intercept="-.7"/><feFuncB type="linear" slope="2.4" intercept="-.7"/></feComponentTransfer></filter>
 <filter id="g2" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".5" numOctaves="2" seed="21"/><feColorMatrix type="saturate" values="0"/></filter>
 <filter id="bl" x="-30%" y="-100%" width="160%" height="300%"><feGaussianBlur stdDeviation="14"/></filter>
 <linearGradient id="fg"><stop offset="0" stop-color="#e8edf3" stop-opacity="0"/><stop offset=".5" stop-color="#e8edf3" stop-opacity=".36"/><stop offset="1" stop-color="#e8edf3" stop-opacity="0"/></linearGradient>
 </defs>
-<g clip-path="url(#r)">
+<g clip-path="url(#r)"><g${phone ? ' transform="translate(-24 0) scale(.6415)"' : ""}>
 <g class="pan"><image width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice" href="${photo}"/></g>
 ${TINT[tod] ?? TINT.day}
 <rect width="${W}" height="${H}" fill="url(#v)"/>
 <rect width="${W}" height="${H}" filter="url(#g2)" opacity=".07" style="mix-blend-mode:overlay"/>
 <rect width="${W}" height="${H}" filter="url(#g)" opacity=".26" style="mix-blend-mode:overlay"/>
 ${sky(kind)}
-</g>
-<rect x=".5" y=".5" width="${W - 1}" height="${H - 1}" rx="12" fill="none" stroke="#fff" stroke-opacity=".14"/>
-<text class="n u" x="459" y="116" font-size="84" letter-spacing="-2" fill="#fff">Aras</text>
+</g></g>
+<rect x=".5" y=".5" width="${w - 1}" height="${h - 1}" rx="${phone ? 8 : 12}" fill="none" stroke="#fff" stroke-opacity=".14"/>
+${phone
+  ? `<text class="n u" x="157" y="82" font-size="54" letter-spacing="-1.3" fill="#fff">Aras</text>
+<rect class="g" x="159" y="95" width="30" height="3" fill="${PURPLE}"/>
+<text class="t u" style="animation-delay:.2s" x="159" y="122" font-size="14" fill="#fff">Web developer  ·  London</text>`
+  : `<text class="n u" x="459" y="116" font-size="84" letter-spacing="-2" fill="#fff">Aras</text>
 <rect class="g" x="462" y="134" width="44" height="4" fill="${PURPLE}"/>
-<text class="t u" style="animation-delay:.2s" x="462" y="178" font-size="22" fill="#fff">Web developer  ·  London</text>
+<text class="t u" style="animation-delay:.2s" x="462" y="178" font-size="22" fill="#fff">Web developer  ·  London</text>`}
 </svg>
 `;
 }

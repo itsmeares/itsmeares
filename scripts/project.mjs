@@ -1,7 +1,8 @@
 import { asset, dataUri, esc, THEMES, PURPLE } from "./util.mjs";
 
-const W = 860;
-const TEXT_LEFT = 120;
+// Rough text width as a share of the font size, enough to space the numbers evenly.
+const NARROW = /[iljtfr.,1 ]/;
+const textWidth = (t, size) => [...t].reduce((w, ch) => w + (NARROW.test(ch) ? 0.34 : /[A-Z]/.test(ch) ? 0.67 : 0.55), 0) * size;
 const CSS = `text{font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif}
 .ot{font-family:OT,-apple-system,'Segoe UI',Arial,sans-serif;font-weight:700}`;
 
@@ -29,10 +30,13 @@ export function wrap(text, maxChars, maxLines = 2) {
   return kept;
 }
 
-export function renderProject({ theme, project }) {
+export function renderProject({ theme, project, phone = false }) {
+  const W = phone ? 340 : 860;
+  const icon = phone ? 48 : 88;
+  const TEXT_LEFT = phone ? 0 : 120;
   const c = THEMES[theme];
   const title = project.name.charAt(0).toUpperCase() + project.name.slice(1);
-  const lines = wrap(project.description, 92);
+  const lines = wrap(project.description, phone ? 46 : 92);
   const items = [
     project.language && { dot: project.languageColor, text: project.language },
     { icon: "star", text: project.stars.toLocaleString("en-US") },
@@ -42,24 +46,28 @@ export function renderProject({ theme, project }) {
     project.license && { icon: "license", text: project.license },
   ].filter(Boolean);
 
-  const statsY = 62 + lines.length * 22 + 14;
-  let x = TEXT_LEFT;
+  const linesY = phone ? 82 : 68;
+  const statsTop = linesY - 6 + lines.length * 22 + (phone ? 6 : 14);
+  let x = TEXT_LEFT, statsY = statsTop;
   let stats = "";
   for (const it of items) {
-    const w = it.text.length * 7 + 30;
+    const offset = it.dot ? 16 : 21;
+    const w = offset + textWidth(it.text, 13);
+    if (x + w > W) { x = TEXT_LEFT; statsY += 26; }
     stats += it.dot
-      ? `<circle cx="${x + 5}" cy="${statsY + 8}" r="5" fill="${it.dot}"/><text x="${x + 16}" y="${statsY + 13}" font-size="13" fill="${c.mu}">${esc(it.text)}</text>`
-      : `<g transform="translate(${x} ${statsY})" color="${c.mu}">${ICONS[it.icon]}</g><text x="${x + 21}" y="${statsY + 13}" font-size="13" fill="${c.mu}">${esc(it.text)}</text>`;
-    x += w + 8;
+      ? `<circle cx="${x + 5}" cy="${statsY + 8}" r="5" fill="${it.dot}"/>`
+      : `<g transform="translate(${x.toFixed(1)} ${statsY})" color="${c.mu}">${ICONS[it.icon]}</g>`;
+    stats += `<text x="${(x + offset).toFixed(1)}" y="${statsY + 13}" font-size="13" fill="${c.mu}">${esc(it.text)}</text>`;
+    x += w + 22;
   }
-  const H = statsY + 34;
-  const iconY = Math.round((H - 88) / 2);
+  const H = statsY + (phone ? 20 : 24);
+  const iconY = phone ? 0 : Math.round((H - icon) / 2);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(project.name)}: ${esc(project.description)}">
 <title>${esc(project.name)}</title>
 <style>@font-face{font-family:OT;font-weight:700;src:url(${dataUri(asset("outfit-700-latin.woff2"), "font/woff2")}) format('woff2')}${CSS}</style>
-<image x="0" y="${iconY}" width="88" height="88" href="${dataUri(asset("staaash-icon.png"), "image/png")}"/>
-<text class="ot" x="${TEXT_LEFT}" y="38" font-size="28" letter-spacing="-.6" fill="${c.title}">${esc(title)}<tspan fill="${PURPLE}" dx="8" font-size="20">↗</tspan></text>
-${lines.map((l, i) => `<text x="${TEXT_LEFT}" y="${68 + i * 22}" font-size="15" fill="${c.sub}">${esc(l)}</text>`).join("\n")}
+<image x="0" y="${iconY}" width="${icon}" height="${icon}" href="${dataUri(asset("staaash-icon.png"), "image/png")}"/>
+<text class="ot" x="${phone ? 60 : TEXT_LEFT}" y="${phone ? 34 : 38}" font-size="28" letter-spacing="-.6" fill="${c.title}">${esc(title)}<tspan fill="${PURPLE}" dx="8" font-size="20">↗</tspan></text>
+${lines.map((l, i) => `<text x="${TEXT_LEFT}" y="${linesY + i * 22}" font-size="15" fill="${c.sub}">${esc(l)}</text>`).join("\n")}
 ${stats}
 </svg>
 `;

@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { skyKind, timeOfDay } from "../scripts/weather.mjs";
-import { ago, fetchKoito } from "../scripts/koito.mjs";
+import { ago, fetchKoito, fetchTopAlbums } from "../scripts/koito.mjs";
 import { fetchGithub, fetchProject, compact } from "../scripts/github.mjs";
 import { fitText, fitTitle } from "../scripts/util.mjs";
 import { renderBanner } from "../scripts/banner.mjs";
-import { renderActivity } from "../scripts/activity.mjs";
+import { renderMusic } from "../scripts/music.mjs";
 import { renderProject, wrap } from "../scripts/project.mjs";
-import { renderGraph, monthLabels } from "../scripts/graph.mjs";
+import { levels, monthLabels, renderContributions } from "../scripts/contributions.mjs";
 
 const day = (date, n) => ({ date, contributionCount: n });
 const weeks = Array.from({ length: 53 }, (_, w) =>
@@ -16,7 +16,9 @@ const weeks = Array.from({ length: 53 }, (_, w) =>
 const stats = {
   contributions: 3595, commits: 1112, prs: 357, issues: 66,
   langs: [{ name: "TypeScript", share: 0.92 }, { name: "JavaScript", share: 0.03 }],
+  weeks,
 };
+const month = { plays: 2337, albums: [{ plays: 152, cover: { mime: "image/webp", buf: Buffer.from([1, 2, 3]) } }, { plays: 126, cover: null }] };
 const track = { name: "Teardrop", artist: "Massive Attack", album: "Mezzanine", nowPlaying: true, ago: "", cover: null };
 const clean = (svg) => assert.doesNotMatch(svg, /NaN|undefined|\[object/);
 
@@ -90,6 +92,18 @@ test("koito: a track with no album, length or cover", async () => {
   assert.equal(t.cover, null);
 });
 
+test("koito: the most played albums of the last 30 days", async () => {
+  const f = async (url) => {
+    if (url.includes("/image/")) return { ok: true, headers: { get: () => "image/webp" }, arrayBuffer: async () => new Uint8Array([1]).buffer };
+    const body = url.includes("/stats") ? { listen_count: 2337 }
+      : { items: [{ item: { listen_count: 152, image: { medium: "/image/a/300x300.webp" } } }, { item: { listen_count: 126, image: null } }] };
+    return { ok: true, json: async () => body };
+  };
+  const m = await fetchTopAlbums(f);
+  assert.equal(m.plays, 2337);
+  assert.deepEqual(m.albums.map((a) => [a.plays, a.cover?.mime ?? null]), [[152, "image/webp"], [126, null]]);
+});
+
 test("koito: a server error is thrown", async () => {
   await assert.rejects(fetchKoito(async () => ({ ok: false, status: 502 })), /koito 502/);
 });
@@ -112,43 +126,55 @@ test("github: totals and language shares", async () => {
 test("banner renders every sky and time of day", () => {
   for (const kind of ["clear", "cloud", "rain", "heavy", "storm", "fog", "snow"])
     for (const tod of ["day", "golden", "night"]) {
-      const s = renderBanner({ kind, tod });
-      clean(s);
-      assert.match(s, /Aras/);
-      assert.ok(s.length < 150_000);
+      for (const phone of [false, true]) {
+        const s = renderBanner({ kind, tod, phone });
+        clean(s);
+        assert.match(s, /Aras/);
+        assert.ok(s.length < 150_000);
+      }
     }
 });
 
-test("activity renders playing and idle, dark and light", () => {
-  for (const theme of ["dark", "light"]) {
-    const on = renderActivity({ theme, track, stats });
+test("music renders playing and idle, dark and light, wide and phone", () => {
+  for (const theme of ["dark", "light"]) for (const phone of [false, true]) {
+    const on = renderMusic({ theme, track, month, phone });
     clean(on);
-    assert.match(on, /NOW PLAYING/);
+    assert.match(on, />Now playing</);
     assert.match(on, /Teardrop/);
-    assert.match(on, /3,595/);
-    const off = renderActivity({ theme, track: { ...track, nowPlaying: false, ago: "2 hours ago" }, stats });
-    assert.match(off, /LAST PLAYED/);
+    assert.match(on, /2,337/);
+    assert.match(on, /152 plays/);
+    assert.match(on, /class="arm"/);
+    const off = renderMusic({ theme, track: { ...track, nowPlaying: false, ago: "2 hours ago" }, month, phone });
+    assert.match(off, />Last played</);
     assert.match(off, /2 hours ago/);
-    assert.doesNotMatch(off, /class="arm"/);
+    assert.doesNotMatch(off, /class="(arm|disc)"/);
   }
 });
 
-test("every text in the activity and graph files has a sans font", () => {
-  for (const svg of [renderActivity({ theme: "dark", track, stats }), renderGraph({ theme: "dark", weeks })])
+test("every text in the music and contributions files has a sans font", () => {
+  for (const svg of [renderMusic({ theme: "dark", track, month }), renderContributions({ theme: "dark", stats })])
     assert.match(svg, /text\{font-family:-apple-system/);
 });
 
-test("activity escapes track text", () => {
-  const s = renderActivity({ theme: "dark", track: { ...track, name: "A & B <3" }, stats });
+test("music escapes track text", () => {
+  const s = renderMusic({ theme: "dark", track: { ...track, name: "A & B <3" }, month });
   assert.match(s, /A &amp; B &lt;3/);
 });
 
-test("graph draws every day and avoids touching month labels", () => {
-  const s = renderGraph({ theme: "dark", weeks });
-  clean(s);
-  assert.equal(s.match(/class="q"/g).length, 53 * 7);
+test("contributions draw a year on wide screens and half a year on phones", () => {
+  for (const [phone, count] of [[false, 53], [true, 26]]) {
+    const s = renderContributions({ theme: "dark", stats, phone });
+    clean(s);
+    assert.match(s, /3,595/);
+    assert.equal(s.match(/class="q"/g).length, count * 7);
+  }
   const labels = monthLabels(weeks);
   for (let i = 1; i < labels.length; i++) assert.ok(labels[i].week - labels[i - 1].week >= 3);
+});
+
+test("one very busy day does not flatten the other shades", () => {
+  const level = levels([[0, 1, 2, 3, 4, 5, 6, 7, 500].map((n) => day("2026-01-01", n))]);
+  assert.deepEqual([0, 1, 3, 5, 7, 500].map(level), [0, 1, 2, 3, 4, 4]);
 });
 
 const repoFetch = (pkgHtml, release = true) => async (url) => {
@@ -174,8 +200,8 @@ test("project: no release and no package page just leave those out", async () =>
 test("project card renders in both themes and wraps a long description", () => {
   const long = "word ".repeat(60).trim();
   assert.ok(wrap(long, 92).length === 2 && wrap(long, 92)[1].endsWith("…"));
-  for (const theme of ["dark", "light"]) {
-    const svg = renderProject({ theme, project: { name: "Staaash", description: "A & B", stars: 1234, forks: 1, license: "AGPL-3.0", language: "TypeScript", languageColor: "#3178c6", release: "v1.2.1", pulls: "2.76K" } });
+  for (const theme of ["dark", "light"]) for (const phone of [false, true]) {
+    const svg = renderProject({ theme, phone, project: { name: "Staaash", description: "A & B", stars: 1234, forks: 1, license: "AGPL-3.0", language: "TypeScript", languageColor: "#3178c6", release: "v1.2.1", pulls: "2.76K" } });
     clean(svg);
     assert.match(svg, /1,234/);
     assert.match(svg, /2\.76K pulls/);
